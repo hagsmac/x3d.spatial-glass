@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Spatial Glass</title>
+<style>/*@@CSS@@*/</style></head>
+<body>
+<canvas id="cv" aria-label="3D view. Drag the background to turn, wheel to zoom; glass controls respond to pointer and keyboard."></canvas>
+<header id="hd"><div class="kick">X3D · Spatial Glass</div><h1 id="ttl">Spatial Glass</h1><p id="sub"></p></header>
+<nav id="acts" class="pane" aria-label="Acts"></nav>
+<section id="styles" class="pane" aria-label="Style grammar"><div class="lab">Style Loom grammar <span id="verdict"></span></div><div id="chips"></div><div id="ops"></div></section>
+<section id="side" class="pane" aria-label="Witnesses"><div class="row"><strong>Witnesses</strong><button id="fold" aria-expanded="true">Hide</button></div><div class="body"><div class="lab">Recomputed in this page. Amber rows are controls that must fail.</div><div id="wit"></div></div></section>
+<div id="agentbar" class="pane" hidden><button id="act-keeper">Let the keeper act</button><button id="act-claude">Ask Claude to decide</button><p id="agentsay" aria-live="polite"></p></div>
+<div id="twinwrap" class="pane" aria-label="The same React app, in 2D"><div class="lab">Same React app, in 2D. Both views share one state.</div><div id="twinbox"><div id="twin"></div></div></div>
+<button id="srcbtn" class="pane">View spatial source</button>
+<section id="src" class="pane" hidden aria-label="X3D source"><div class="row"><strong>X3D, live</strong><span id="srcmeta"></span><button id="srcclose">Close</button></div><pre id="srcpre"></pre></section>
+<div id="probe" aria-hidden="true"></div>
+<div id="st" aria-live="polite"></div>
+@@SCRIPT@@
+</body></html>
