@@ -5,6 +5,8 @@ import { readFileSync as rd, writeFileSync as wr, mkdirSync } from 'node:fs';
 import { join, dirname, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import http from 'node:http';
+import { gzipSync } from 'node:zlib';
+import { existsSync } from 'node:fs';
 
 const H = dirname(fileURLToPath(import.meta.url)), S = join(H, 'src');
 mkdirSync(join(H, 'dist'), { recursive: true });
@@ -39,7 +41,8 @@ function bundle(entry) {
 export function build() {
   const noClose = (t) => t.replace(/<\/script/gi, '<\\/script');
   let h = rd(join(S, 'glass.html'), 'utf8');
-  h = h.replace('/*@@CSS@@*/', () => rd(join(S, 'glass.css'), 'utf8')).replace('@@SCRIPT@@', () => `<script>${noClose(bundle('main.mjs'))}</script>`);
+  const w = join(H, 'wgpu'), wg = existsSync(join(w, 'x3d_web_bg.wasm')) ? `<script type="text/plain" id="wgpu-wasm">${gzipSync(rd(join(w, 'x3d_web_bg.wasm')), { level: 9 }).toString('base64')}</script><script type="text/plain" id="wgpu-js">${noClose(rd(join(w, 'x3d_web.js'), 'utf8'))}</script>` : '';
+  h = h.replace('/*@@CSS@@*/', () => rd(join(S, 'glass.css'), 'utf8')).replace('@@WGPU@@', () => wg).replace('@@SCRIPT@@', () => `<script>${noClose(bundle('main.mjs'))}</script>`);
   wr(join(H, 'dist', 'glass.html'), h);
   return h.length;
 }

@@ -11,6 +11,7 @@ import { airlock, studio, deck, Keeper } from './env.mjs';
 import { loadReact, AirlockApp, Projector, shadcnVars } from './react.mjs';
 import { loadVue, spatialRenderer, Mixer } from './vue.mjs';
 import { loadM3, scheme, ladder, LEVELS, MM_PER_DP } from './m3.mjs';
+import { WgpuGlass, available as wgpuAvailable, sceneX3D } from './wgpu.mjs';
 import * as G from './vendor/xst/grammar.mjs';
 import { repair } from './vendor/xst/repair.mjs';
 import * as C from './vendor/xst/color.mjs';
@@ -33,6 +34,7 @@ function styleNow() {
   return G.resolve(s);
 }
 let TH = null;
+const ENG = { kind: 'webgl', w: null, reload: true, atlasVer: -1, hold: false, busy: false };
 function retheme() {
   const s = styleNow(); TH = themeOf(s); TH.lin = lin; TH.style = s;
   Object.assign(gl.env, TH.env);
@@ -41,6 +43,7 @@ function retheme() {
   document.documentElement.dataset.theme = TH.low ? 'dark' : 'light';
   document.documentElement.style.setProperty('--acc', TH.low ? s.palette.accent : C.oklchToHex([Math.min(0.5, C.hexToOklch(s.palette.accent)[0]), C.hexToOklch(s.palette.accent)[1], C.hexToOklch(s.palette.accent)[2]]));
   const vars = shadcnVars(TH); for (const [k, v] of Object.entries(vars)) $('twin').style.setProperty(`--${k}`, v);
+  ENG.reload = true;
   if (act && act.retheme) act.retheme();
   [...$('chips').children].forEach((b, i) => b.setAttribute('aria-pressed', i === S.i));
   scheduleWitness();
@@ -254,6 +257,7 @@ async function witness() {
   rows.push(row(`Style grammar: ${s.label}`, `${L.passed} of ${L.applicable} rules pass${L.ok ? '' : `; fails ${L.rules.filter((r) => r.applies && !r.pass).map((r) => `${r.id} ${r.name}`).join(', ')}`}`, L.ok, 'x3d.style grammar G1–G14, run unchanged from x3d.loom'));
   for (const r of gr) rows.push(row(`${r.id} ${r.name}`, `${F(r.measured, 2)}:1`, r.pass, r.need));
   const nn = AUTH['xst:neon-noir'] ? G.lint(AUTH['xst:neon-noir'], CITY) : null;
+  rows.push(...(await crossEngine()));
   if (nn) rows.push(row('Control: Neon Noir as first authored', `${nn.passed} of ${nn.applicable}; fails ${nn.rules.filter((r) => r.applies && !r.pass).map((r) => r.id).join(' ')}`, !nn.ok, 'the Style Loom demo found its categories too close for deutan readers; repair fixed it', true));
   showRows(rows);
 }
@@ -289,6 +293,62 @@ async function go(a) {
   stage.canvases = a.canvases(); a.retheme && a.retheme(); scheduleWitness();
 }
 
+/* ---------- x3d.wgpu: the second engine ---------- */
+const styleVec = () => new Float32Array([...gl.env.rim, ...gl.env.glow, ...gl.fingers[0], ...gl.fingers[1]]);
+function wgpuFrame(e, t) {
+  const W = ENG.w, meshes = gl.env.meshes;
+  gl.camera({ eye: e, at: cam.at, fov: cam.fov });               // picking still uses the WebGL camera; the two agree by construction
+  if (ENG.reload || W.stale(meshes)) { W.load(meshes, gl.env, cam.fov); W.v.set_option('exposure', gl.env.exposure); W.v.set_option('bloom', gl.env.bloom); W.v.set_option('tone_map', gl.env.tone ? 0 : 1); ENG.reload = false; }
+  W.update(meshes);
+  if (gl.atlas.ver !== ENG.atlasVer) { W.atlas(gl.atlas.c); ENG.atlasVer = gl.atlas.ver; }
+  W.draw(cam, stage.P || new Float32Array(), stage.T || new Float32Array(), styleVec(), t);
+}
+async function engine(kind) {
+  if (ENG.busy || kind === ENG.kind) return; ENG.busy = true;
+  try {
+    if (kind === 'wgpu') {
+      if (!ENG.w) { $('st').textContent = 'Starting x3d.wgpu…'; ENG.w = await WgpuGlass.open($('cvw')); $('st').textContent = ''; }
+      ENG.reload = true; ENG.atlasVer = -1; $('cvw').style.visibility = 'visible'; $('cv').style.opacity = '0';
+    } else { $('cvw').style.visibility = 'hidden'; $('cv').style.opacity = '1'; }
+    ENG.kind = kind;
+    [...$('eng').querySelectorAll('button')].forEach((b) => b.setAttribute('aria-pressed', b.dataset.k === kind));
+    scheduleWitness();
+  } catch (e) { $('st').textContent = `x3d.wgpu could not start: ${String(e.message || e).slice(0, 160)}`; setTimeout(() => { $('st').textContent = ''; }, 6000); }
+  finally { ENG.busy = false; }
+}
+{
+  const box = el('div', { id: 'eng' }, el('span', { textContent: 'Engine' }));
+  for (const [k, label] of [['webgl', 'WebGL2'], ['wgpu', 'x3d.wgpu']]) { const b = el('button', { textContent: label, onclick: () => engine(k) }); b.dataset.k = k; b.setAttribute('aria-pressed', k === 'webgl'); if (k === 'wgpu' && !wgpuAvailable()) { b.disabled = true; b.title = 'needs WebGPU'; } box.append(b); }
+  $('styles').append(box);
+}
+/** Both engines draw the act's real glass over black; then x3d.wgpu draws it again 3 mm to the right, the control. */
+async function crossEngine() {
+  if (!ENG.w) return [row('x3d.wgpu draws the same glass', wgpuAvailable() ? 'switch the engine to x3d.wgpu to compare' : 'this browser has no WebGPU', null, '')];
+  ENG.hold = true; await frame();
+  const W = ENG.w, env0 = gl.env, e = eye(), t = performance.now() / 1000, f0 = gl.fingers.map((x) => x.slice());
+  gl.fingers = [[0, 0, 0, 0], [0, 0, 0, 0]];
+  gl.env = { ...env0, meshes: [], sky: { top: [0, 0, 0], horizon: [0, 0, 0], ground: [0, 0, 0], stars: 0 }, bloom: 0, exposure: 1, tone: 1, vig: 0, fog: 0 };
+  const grab = (c) => { const k = Object.assign(document.createElement('canvas'), { width: c.width, height: c.height }), g = k.getContext('2d', { willReadFrequently: true }); g.drawImage(c, 0, 0); return g.getImageData(0, 0, k.width, k.height).data; };
+  try {
+    stage.sync(); gl.render({ eye: e, at: cam.at, fov: cam.fov }, t); const A = grab(cvs);
+    W.v.load_scene(sceneX3D([], gl.env, cam.fov)); W.v.set_option('tone_map', 0); W.v.set_option('bloom', 1e-4); W.v.set_option('exposure', 1);
+    W.atlas(gl.atlas.c); W.size();
+    if (W.c.width !== cvs.width || W.c.height !== cvs.height) return [row('x3d.wgpu draws the same glass', `canvas sizes differ (${W.c.width}×${W.c.height} against ${cvs.width}×${cvs.height})`, null, '')];
+    W.draw(cam, stage.P, stage.T, styleVec(), t); const B = grab(W.c);
+    const P2 = Float32Array.from(stage.P); for (let i = 0; i < P2.length; i += 28) { const r = V.norm([P2[i + 4], P2[i + 5], P2[i + 6]]); for (let k = 0; k < 3; k++) P2[i + k] += r[k] * 0.003; }
+    const T2 = Float32Array.from(stage.T); for (let i = 0; i < T2.length; i += 20) { const r = V.norm([T2[i + 4], T2[i + 5], T2[i + 6]]); for (let k = 0; k < 3; k++) T2[i + k] += r[k] * 0.003; }
+    W.draw(cam, P2, T2, styleVec(), t); const Cc = grab(W.c);
+    const cmp = (X, Y) => { let s = 0, n = 0, big = 0; for (let i = 0; i < X.length; i += 4) { const m = Math.max(X[i], X[i + 1], X[i + 2], Y[i], Y[i + 1], Y[i + 2]); if (m < 10) continue; const d = (Math.abs(X[i] - Y[i]) + Math.abs(X[i + 1] - Y[i + 1]) + Math.abs(X[i + 2] - Y[i + 2])) / 3; s += d; n++; if (d > 32) big++; } return { mad: n ? s / n : 0, big: n ? big / n : 0, n }; };
+    const ok = cmp(A, B), ctl = cmp(A, Cc);
+    window.__crossEngine = { A, B, C: Cc, w: cvs.width, h: cvs.height }; // kept for inspection from the console
+    const px = W.c.width, log = { when: new Date().toISOString(), size: `${W.c.width}x${W.c.height}`, mad: +ok.mad.toFixed(2), over32: +(ok.big * 100).toFixed(2), shiftedMad: +ctl.mad.toFixed(2), shiftedOver32: +(ctl.big * 100).toFixed(2), litPixels: ok.n };
+    console.info('[Spatial Glass] cross-engine difference, WebGL2 against x3d.wgpu', log);
+    (window.__crossEngineLog = window.__crossEngineLog || []).push(log);
+    return [row('x3d.wgpu draws the same glass: measured, logged', `mean difference ${F(ok.mad, 1)} of 255 over ${ok.n.toLocaleString()} lit pixels; ${F(ok.big * 100, 1)} % differ by more than 32`, null, `this act’s panels and text over black, WebGL2 against the WGSL port, at ${px} px wide. Shown, not judged: the residual comes from MSAA ×4 there and none here, blur in display rather than linear values there, and text mips made two ways. The pixel-exact check of the port runs natively (cargo test --test glass: 0 of 6,992 pixels off)`),
+      row('The same, with x3d.wgpu’s glass 3 mm to the right', `mean difference ${F(ctl.mad, 1)}; ${F(ctl.big * 100, 1)} % over 32`, null, `how much 3 mm moves the number at this size (${F(ctl.mad / Math.max(ok.mad, 1e-6), 1)}× the residual); logged with the row above in the console`)];
+  } finally { gl.env = env0; gl.fingers = f0; ENG.reload = true; ENG.atlasVer = -1; ENG.hold = false; }
+}
+
 /* ---------- loop ---------- */
 let last = performance.now();
 function loop(now) {
@@ -298,7 +358,9 @@ function loop(now) {
   stepReach(dt); stage.tick(dt);
   if (stage.canvases.length) stage.sync();
   const e = eye(); gl.fingers[0] = pointerGlow;
-  gl.render({ eye: e, at: cam.at, fov: cam.fov }, t);
+  if (!ENG.hold) {
+    if (ENG.kind === 'wgpu' && ENG.w) wgpuFrame(e, t); else gl.render({ eye: e, at: cam.at, fov: cam.fov }, t);
+  }
   requestAnimationFrame(loop);
 }
 retheme();

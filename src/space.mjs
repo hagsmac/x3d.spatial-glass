@@ -63,8 +63,9 @@ export class Stage {
       }
     }
     for (const e of this.extra) P.push(...e);
-    this.gl.setPanels(new Float32Array(P), P.length / 28);
-    this.gl.setTexts(new Float32Array(T), T.length / 20);
+    this.P = new Float32Array(P); this.T = new Float32Array(T);
+    this.gl.setPanels(this.P, P.length / 28);
+    this.gl.setTexts(this.T, T.length / 20);
   }
   /** The topmost interactive node under a pixel, with where on it the ray landed. */
   pick(px, py, all = false) {

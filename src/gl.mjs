@@ -118,13 +118,15 @@ const TEXT_VS = `#version 300 es
 layout(location=0) in vec2 aQ; layout(location=1) in vec4 iC; layout(location=2) in vec4 iX; layout(location=3) in vec4 iY; layout(location=4) in vec4 iUV; layout(location=5) in vec4 iK;
 uniform mat4 uVP; out vec2 vUV; flat out vec4 k; void main(){ vec3 w = iC.xyz + iX.xyz*(aQ.x-.5) + iY.xyz*(aQ.y-.5); vUV = mix(iUV.xy, iUV.zw, vec2(aQ.x, 1.-aQ.y)); k = iK; gl_Position = uVP*vec4(w,1.); }`;
 const TEXT_FS = `#version 300 es
-${HDR} in vec2 vUV; flat in vec4 k; out vec4 o; uniform sampler2D uA; void main(){ vec4 t = texture(uA, vUV); o = t*k.w; }`;
+${HDR} in vec2 vUV; flat in vec4 k; out vec4 o; uniform sampler2D uA;
+vec3 lin(vec3 c){ return mix(c/12.92, pow((c+.055)/1.055, vec3(2.4)), step(vec3(.04045), c)); }
+void main(){ vec4 t = texture(uA, vUV); vec3 c = t.a > 0. ? t.rgb/t.a : vec3(0.); o = vec4(lin(c)*t.a, t.a)*k.w; } // the atlas holds sRGB canvas colours`;
 
 const FINAL = `#version 300 es
-${HDR} in vec2 vUV; out vec4 o; uniform sampler2D uT, uB; uniform float uExp, uBloom, uTone;
+${HDR} in vec2 vUV; out vec4 o; uniform sampler2D uT, uB; uniform float uExp, uBloom, uTone, uVig;
 vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14), 0., 1.); }
 void main(){ vec3 c = texture(uT, vUV).rgb + texture(uB, vUV).rgb*uBloom; c = uTone > .5 ? clamp(c*uExp, 0., 1.) : aces(c*uExp);
-  vec2 q = vUV-.5; c *= 1.-dot(q,q)*.35; o = vec4(pow(c, vec3(1./2.2)), 1.); }`;
+  vec2 q = vUV-.5; c *= 1.-dot(q,q)*.35*uVig; o = vec4(mix(c*12.92, 1.055*pow(c, vec3(1./2.4))-.055, step(vec3(.0031308), c)), 1.); }`;
 
 function geo(kind) {
   const P = [], N = [], I = [];
@@ -147,7 +149,7 @@ function geo(kind) {
 /** Text atlas: one canvas, shelf-packed regions, drawn once per change at `ppm` px per mm. */
 export class Atlas {
   constructor(size = 2048, ppm = 3) { this.c = document.createElement('canvas'); this.c.width = this.c.height = size; this.x = this.ctx = this.c.getContext('2d'); this.size = size; this.ppm = ppm; this.reset(); }
-  reset() { this.ctx.clearRect(0, 0, this.size, this.size); this.sx = 2; this.sy = 2; this.sh = 0; this.map = new Map(); this.dirty = true; }
+  reset() { this.ctx.clearRect(0, 0, this.size, this.size); this.sx = 2; this.sy = 2; this.sh = 0; this.map = new Map(); this.dirty = true; this.ver = (this.ver || 0) + 1; }
   /** Region for a block of text of `w`×`h` mm; returns uv rect. `draw(ctx, scale)` paints it at the origin. */
   put(key, w, h, draw) {
     const hit = this.map.get(key); if (hit) return hit;
@@ -157,7 +159,7 @@ export class Atlas {
     const x = this.sx, y = this.sy; this.sx += pw + 2; this.sh = Math.max(this.sh, ph);
     const g = this.ctx; g.save(); g.translate(x + 2, y + 2); g.scale(this.ppm, this.ppm); draw(g); g.restore();
     const uv = [(x + 2) / this.size, (y + 2) / this.size, (x + 2 + w * this.ppm) / this.size, (y + 2 + h * this.ppm) / this.size];
-    this.map.set(key, uv); this.dirty = true; return uv;
+    this.map.set(key, uv); this.dirty = true; this.ver = (this.ver || 0) + 1; return uv;
   }
 }
 
@@ -223,6 +225,6 @@ export class Glass {
     }
     gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.depthMask(true);
     // 5 to the screen
-    p = this.pr.final; this.pass(p, null, W, H); this.bind(p, 'uT', this.outT, 0); this.bind(p, 'uB', this.up[1].t, 1); gl.uniform1f(p.u.uExp, E.exposure); gl.uniform1f(p.u.uBloom, E.bloom); gl.uniform1f(p.u.uTone, E.tone || 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    p = this.pr.final; this.pass(p, null, W, H); this.bind(p, 'uT', this.outT, 0); this.bind(p, 'uB', this.up[1].t, 1); gl.uniform1f(p.u.uExp, E.exposure); gl.uniform1f(p.u.uBloom, E.bloom); gl.uniform1f(p.u.uTone, E.tone || 0); gl.uniform1f(p.u.uVig, E.vig ?? 1); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 }

@@ -3,6 +3,7 @@
 <title>Spatial Glass</title>
 <style>/*@@CSS@@*/</style></head>
 <body>
+<canvas id="cvw" aria-hidden="true"></canvas>
 <canvas id="cv" aria-label="3D view. Drag the background to turn, wheel to zoom; glass controls respond to pointer and keyboard."></canvas>
 <header id="hd"><div class="kick">X3D · Spatial Glass</div><h1 id="ttl">Spatial Glass</h1><p id="sub"></p></header>
 <nav id="acts" class="pane" aria-label="Acts"></nav>
@@ -14,5 +15,6 @@
 <section id="src" class="pane" hidden aria-label="X3D source"><div class="row"><strong>X3D, live</strong><span id="srcmeta"></span><button id="srcclose">Close</button></div><pre id="srcpre"></pre></section>
 <div id="probe" aria-hidden="true"></div>
 <div id="st" aria-live="polite"></div>
+@@WGPU@@
 @@SCRIPT@@
 </body></html>

@@ -3,6 +3,7 @@
 :root[data-theme="light"] { --bg: #f4f1ea; --ink: #1d232c; --dim: #5a6472; --line: #00000022; --pane: #ffffffd9; --acc: #8a5a00; --ok: #0f7a45; --far: #b3261e; --ctl: #9a5b00; color-scheme: light; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 14px/1.4 Inter, system-ui, -apple-system, Segoe UI, sans-serif; overflow: hidden; }
+#cvw { position: fixed; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; visibility: hidden; }
 #cv { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
 .pane { position: fixed; background: var(--pane); border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3); }
 #hd { position: fixed; left: 20px; top: 16px; max-width: min(560px, calc(100vw - 40px)); pointer-events: none; text-shadow: 0 1px 12px #000a; }
@@ -20,6 +21,8 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 #chips { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
 #chips button { height: 30px; border-radius: 8px; border: 1px solid var(--line); cursor: pointer; padding: 0; position: relative; }
 #chips button[aria-pressed="true"] { outline: 2px solid var(--acc); outline-offset: 1px; }
+#eng { display: flex; gap: 4px; margin-top: 8px; align-items: center; } #eng span { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; margin-right: 4px; }
+#eng button { font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 10px; padding: 5px 10px; cursor: pointer; } #eng button[aria-pressed="true"] { border-color: var(--acc); background: #ffffff14; } #eng button:disabled { opacity: .45; cursor: not-allowed; }
 #ops { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 8px; }
 #ops button[aria-pressed="true"] { border-color: var(--acc); }
 #verdict { text-transform: none; letter-spacing: 0; }
